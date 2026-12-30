@@ -31,7 +31,8 @@
     .help { position:absolute; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:max-content; max-width:90%; font-family:system-ui,sans-serif; font-size:11px; letter-spacing:1px; opacity:.75; }
     .touch-left,.touch-right { display:none; position:absolute; bottom:calc(24px + env(safe-area-inset-bottom)); width:78px; height:78px; border-radius:50%; border:2px solid #fff6; background:#07132155; color:white; backdrop-filter:blur(4px); pointer-events:auto; font-size:28px; }
     .touch-left { left:22px; } .touch-right { right:22px; }
-    @media (pointer:coarse) { .touch-left,.touch-right { display:grid; place-items:center; } .help { bottom:calc(115px + env(safe-area-inset-bottom)); } }
+    .touch-jump { display:none; position:absolute; right:22px; bottom:calc(112px + env(safe-area-inset-bottom)); width:68px; height:68px; border-radius:50%; border:2px solid #c9ff45aa; background:#c9ff4544; color:white; backdrop-filter:blur(4px); pointer-events:auto; font-size:20px; }
+    @media (pointer:coarse) { .touch-left,.touch-right,.touch-jump { display:grid; place-items:center; } .help { bottom:calc(195px + env(safe-area-inset-bottom)); } }
   </style>
 </head>
 <body>
@@ -50,6 +51,7 @@
     <div class="help">← → MOVER · ESPACIO SALTAR</div>
     <button class="touch-left" id="left" aria-label="Mover izquierda">←</button>
     <button class="touch-right" id="right" aria-label="Mover derecha">→</button>
+    <button class="touch-jump" id="jump" aria-label="Saltar">↑</button>
   </div>
 <script>
 const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
@@ -72,9 +74,13 @@ function start(){points=0;pointsEl.textContent=0;active=true;panel.classList.add
 play.onclick=start;
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space')keys.jump=true;if(!active&&(e.key==='Enter'||e.code==='Space'))start();});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.code==='Space')keys.jump=false;});
-function bindTouch(el,dir){const down=e=>{e.preventPrevent;keys[dir]=true}; el.addEventListener('pointerdown',e=>{e.preventDefault();keys[dir]=true}); el.addEventListener('pointerup',()=>keys[dir]=false); el.addEventListener('pointercancel',()=>keys[dir]=false);}
+function bindTouch(el,dir){el.addEventListener('pointerdown',e=>{e.preventDefault();keys[dir]=true}); el.addEventListener('pointerup',()=>keys[dir]=false); el.addEventListener('pointercancel',()=>keys[dir]=false);}
 bindTouch(document.getElementById('left'),'arrowleft');bindTouch(document.getElementById('right'),'arrowright');
-function burst(x,y,color){for(let i=0;i<18;i++){const a=Math.random()*Math.PI*2,s=2+Math.random()*8;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-life:1,size:3+Math.random()*7,color});}}
+const jumpButton=document.getElementById('jump');
+jumpButton.addEventListener('pointerdown',e=>{e.preventDefault();keys.jump=true});
+jumpButton.addEventListener('pointerup',()=>keys.jump=false);
+jumpButton.addEventListener('pointercancel',()=>keys.jump=false);
+function burst(x,y,color){for(let i=0;i<18;i++){const a=Math.random()*Math.PI*2,s=2+Math.random()*8;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,size:3+Math.random()*7,color});}}
 function endGame(){active=false;best=Math.max(best,points);localStorage.setItem('golazo-best',best);bestEl.textContent=best;subtitle.textContent=`PUNTOS: ${points} · MEJOR: ${best}`;play.textContent='REINTENTAR';panel.classList.remove('hidden');}
 function update(dt){
   if(active){
