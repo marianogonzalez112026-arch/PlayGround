@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Golazo — Desafío de arquero</title>
+  <style>
+    :root { --ink:#071321; --lime:#c9ff45; --cyan:#65e8ff; --orange:#ff9d3d; }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#071321; font-family:Impact, "Arial Black", system-ui, sans-serif; }
+    body { display:grid; place-items:center; }
+    canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+    .hud { position:absolute; inset:0; pointer-events:none; color:white; text-transform:uppercase; }
+    .top { display:flex; justify-content:space-between; align-items:flex-start; padding:calc(18px + env(safe-area-inset-top)) 24px 0; }
+    .brand { display:flex; align-items:center; gap:9px; font-size:clamp(16px,2.2vw,25px); letter-spacing:-1px; text-shadow:0 3px 0 #0009; }
+    .brand-mark { width:38px; height:38px; border:3px solid white; border-radius:50%; background:linear-gradient(135deg,#bafa32 0 50%,#ff7d48 50%); box-shadow:0 4px 0 #06101e; }
+    .score { text-align:right; font-family:system-ui,sans-serif; }
+    .score small { display:block; font-size:11px; letter-spacing:3px; opacity:.7; }
+    .score strong { display:block; font-size:clamp(30px,5vw,54px); line-height:.95; color:var(--lime); text-shadow:0 4px 0 #06101e; }
+    .combo { position:absolute; left:50%; top:15%; transform:translateX(-50%) rotate(-2deg); font-size:clamp(22px,4vw,42px); color:var(--lime); text-shadow:0 5px 0 #06101e; opacity:0; transition:.18s; }
+    .combo.show { opacity:1; animation:pop .55s ease-out; }
+    @keyframes pop { 0%{transform:translateX(-50%) scale(.4) rotate(-8deg)} 55%{transform:translateX(-50%) scale(1.18) rotate(2deg)} 100%{transform:translateX(-50%) scale(1) rotate(-2deg)} }
+    .panel { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(420px,calc(100% - 36px)); text-align:center; pointer-events:auto; }
+    .panel.hidden { display:none; }
+    .title { margin:0; font-size:clamp(58px,12vw,98px); line-height:.78; letter-spacing:-5px; transform:rotate(-3deg); text-shadow:0 8px 0 #071321, 0 12px 30px #071321aa; }
+    .title em { display:block; color:var(--lime); font-style:normal; }
+    .subtitle { margin:20px 0 18px; font-family:system-ui,sans-serif; font-weight:800; letter-spacing:2px; font-size:13px; }
+    button { appearance:none; border:0; cursor:pointer; }
+    .play { min-width:210px; height:66px; border-radius:18px; background:var(--lime); color:#071321; font:900 22px system-ui,sans-serif; text-transform:uppercase; box-shadow:0 8px 0 #78a71e, 0 14px 28px #07132155; transition:.12s; }
+    .play:active { transform:translateY(5px); box-shadow:0 3px 0 #78a71e; }
+    .help { position:absolute; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:max-content; max-width:90%; font-family:system-ui,sans-serif; font-size:11px; letter-spacing:1px; opacity:.75; }
+    .touch-left,.touch-right { display:none; position:absolute; bottom:calc(24px + env(safe-area-inset-bottom)); width:78px; height:78px; border-radius:50%; border:2px solid #fff6; background:#07132155; color:white; backdrop-filter:blur(4px); pointer-events:auto; font-size:28px; }
+    .touch-left { left:22px; } .touch-right { right:22px; }
+    @media (pointer:coarse) { .touch-left,.touch-right { display:grid; place-items:center; } .help { bottom:calc(115px + env(safe-area-inset-bottom)); } }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div class="top">
+      <div class="brand"><div class="brand-mark"></div><span>GOLAZO</span></div>
+      <div class="score"><small>MEJOR / PUNTOS</small><strong><span id="best">0</span> / <span id="points">0</span></strong></div>
+    </div>
+    <div class="combo" id="combo">¡ARRIBA!</div>
+    <div class="panel" id="panel">
+      <h1 class="title">DESAFÍO<em>DE GOL</em></h1>
+      <div class="subtitle" id="subtitle">ATRAPA EL BALÓN</div>
+      <button class="play" id="play">JUGAR</button>
+    </div>
+    <div class="help">← → MOVER · ESPACIO SALTAR</div>
+    <button class="touch-left" id="left" aria-label="Mover izquierda">←</button>
+    <button class="touch-right" id="right" aria-label="Mover derecha">→</button>
+  </div>
+<script>
+const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+const panel=document.getElementById('panel'), play=document.getElementById('play'), pointsEl=document.getElementById('points'), bestEl=document.getElementById('best'), comboEl=document.getElementById('combo'), subtitle=document.getElementById('subtitle');
+let W,H,DPR,active=false,points=0,best=Number(localStorage.getItem('golazo-best')||0),keys={},last=0,shake=0;
+bestEl.textContent=best;
+const keeper={x:0,y:0,vx:0,w:50,h:78,flash:0};
+let ball={x:0,y:0,vx:0,vy:0,r:20,active:false,trail:[]}, particles=[];
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0); if(!active){keeper.x=W/2;keeper.y=H*.70;}}
+addEventListener('resize',resize);resize();
+function resetBall(){
+  ball.active=true; ball.r=Math.max(14,Math.min(23,W*.018));
+  const side=Math.random()<.5?-1:1, level=Math.random();
+  ball.x=side<0?W*.18:W*.82; ball.y=H*(.28+level*.12);
+  const tx=W*(.38+Math.random()*.24), ty=H*(.66+Math.random()*.10);
+  ball.vx=(tx-ball.x)/70; ball.vy=(ty-ball.y)/70;
+  ball.trail=[];
+}
+function start(){points=0;pointsEl.textContent=0;active=true;panel.classList.add('hidden');keeper.x=W/2;keeper.y=H*.70;resetBall();}
+play.onclick=start;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space')keys.jump=true;if(!active&&(e.key==='Enter'||e.code==='Space'))start();});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.code==='Space')keys.jump=false;});
+function bindTouch(el,dir){const down=e=>{e.preventPrevent;keys[dir]=true}; el.addEventListener('pointerdown',e=>{e.preventDefault();keys[dir]=true}); el.addEventListener('pointerup',()=>keys[dir]=false); el.addEventListener('pointercancel',()=>keys[dir]=false);}
+bindTouch(document.getElementById('left'),'arrowleft');bindTouch(document.getElementById('right'),'arrowright');
+function burst(x,y,color){for(let i=0;i<18;i++){const a=Math.random()*Math.PI*2,s=2+Math.random()*8;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-life:1,size:3+Math.random()*7,color});}}
+function endGame(){active=false;best=Math.max(best,points);localStorage.setItem('golazo-best',best);bestEl.textContent=best;subtitle.textContent=`PUNTOS: ${points} · MEJOR: ${best}`;play.textContent='REINTENTAR';panel.classList.remove('hidden');}
+function update(dt){
+  if(active){
+    let move=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0); keeper.vx+=move*.9; keeper.vx*=.82; keeper.x+=keeper.vx; keeper.x=Math.max(W*.15,Math.min(W*.85,keeper.x));
+    const jump=keys.jump||keys[' ']; if(jump&&keeper.y>H*.68) keeper.vy=-11; if(keeper.vy){};
+    keeper.vy=(keeper.vy||0)+.55; if(!jump&&keeper.y<H*.70){} keeper.y+=keeper.vy||0; if(keeper.y>=H*.70){keeper.y=H*.70;keeper.vy=0;} 
+    ball.trail.push({x:ball.x,y:ball.y,a:.7});if(ball.trail.length>12)ball.trail.shift();ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.vy+=.025*dt;
+    const dx=ball.x-keeper.x,dy=ball.y-(keeper.y-28),dist=Math.hypot(dx,dy);
+    if(dist<ball.r+40){points++;pointsEl.textContent=points;keeper.flash=1;shake=8;burst(ball.x,ball.y,'#c9ff45');comboEl.textContent=['¡GENIAL!','¡ARRIBA!','¡ATAJADA!','¡FUERA!'][Math.floor(Math.random()*4)];comboEl.classList.remove('show');void comboEl.offsetWidth;comboEl.classList.add('show');resetBall();}
+    else if(ball.y>H*.82||ball.x< -60||ball.x>W+60){burst(ball.x,Math.min(ball.y,H*.82),'#ff6b57');endGame();}
+  }
+  for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.25;p.life-=.025;}particles=particles.filter(p=>p.life>0);shake*=.88;
+}
+function draw(){
+  ctx.save();if(shake>1)ctx.translate((Math.random-.5)*shake,(Math.random-.5)*shake);
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#163f55');g.addColorStop(.62,'#84bba1');g.addColorStop(.62,'#315c43');g.addColorStop(1,'#173425');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#f1ddad';ctx.beginPath();ctx.moveTo(0,H*.62);ctx.quadraticCurveTo(W*.5,H*.48,W,H*.62);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+  ctx.strokeStyle='#fff7';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,H*.62);ctx.quadraticCurveTo(W*.5,H*.48,W,H*.62);ctx.stroke();
+  // stadium lights
+  ctx.fillStyle='#eaffd0';for(const x of [W*.12,W*.88]){ctx.fillRect(x-4,H*.13,8,H*.17);ctx.beginPath();ctx.arc(x,H*.11,18,0,7);ctx.fill();}
+  // goal
+  const gx=W*.5,gy=H*.64,gw=Math.min(W*.62,620),gh=H*.24;ctx.fillStyle='#081a22cc';ctx.fillRect(gx-gw/2,gy,gw,gh);
+  ctx.strokeStyle='#f7fbf0';ctx.lineWidth=6;ctx.strokeRect(gx-gw/2,gy,gw,gh);ctx.lineWidth=2;ctx.globalAlpha=.65;
+  for(let x=gx-gw/2;x<=gx+gw/2;x+=34){ctx.beginPath();ctx.moveTo(x,gy);ctx.lineTo(x,gy+gh);ctx.stroke();}
+  for(let y=gy;y<=gy+gh;y+=34){ctx.beginPath();ctx.moveTo(gx-gw/2,y);ctx.lineTo(gx+gw/2,y);ctx.stroke();}ctx.globalAlpha=1;
+  // keeper shadow
+  ctx.fillStyle='#06131d55';ctx.beginPath();ctx.ellipse(keeper.x,keeper.y+35,55,12,0,0,7);ctx.fill();
+  // keeper
+  ctx.save();ctx.translate(keeper.x,keeper.y);ctx.rotate(keeper.vx*.018);
+  ctx.fillStyle='#ffb52e';ctx.beginPath();ctx.roundRect(-30,-58,60,76,14);ctx.fill();
+  ctx.fillStyle='#d85038';ctx.beginPath();ctx.arc(-32,-18,15,0,7);ctx.arc(32,-18,15,0,7);ctx.fill();
+  ctx.fillStyle='#b36a43';ctx.beginPath();ctx.arc(0,-67,20,0,7);ctx.fill();ctx.fillStyle='#20263a';ctx.beginPath();ctx.arc(-7,-70,3,0,7);ctx.arc(7,-70,3,0,7);ctx.fill();
+  ctx.fillStyle='#efefea';ctx.fillRect(-23,-35,46,18);
+  ctx.restore();
+  // ball trail and ball
+  if(ball.active){for(let i=0;i<ball.trail.length;i++){const t=ball.trail[i],a=i/ball.trail.length*.18;ctx.globalAlpha=a;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(t.x,t.y,ball.r*(.15+i/ball.trail.length*.55),0,7);ctx.fill();}ctx.globalAlpha=1;
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,7);ctx.fill();ctx.fillStyle='#18262d';for(let i=0;i<5;i++){const a=i*Math.PI*2/5;ctx.beginPath();ctx.moveTo(ball.x+Math.cos(a)*ball.r*.45,ball.y+Math.sin(a)*ball.r*.45);ctx.lineTo(ball.x+Math.cos(a+.5)*ball.r*.8,ball.y+Math.sin(a+.5)*ball.r*.8);ctx.lineTo(ball.x+Math.cos(a-.5)*ball.r*.8,ball.y+Math.sin(a-.5)*ball.r*.8);ctx.fill();}}
+  for(const p of particles){ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,p.size,p.size);}ctx.globalAlpha=1;
+  ctx.restore();
+}
+function loop(t){const dt=Math.min(2,(t-last)/16.67||1);last=t;update(dt);draw();requestAnimationFrame(loop);}requestAnimationFrame(loop);
+</script>
+</body>
+</html>
