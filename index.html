@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101510">
+  <title>Última Línea — Arena de supervivencia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Última Línea inicio"><span class="brand-mark">UL<span>·</span></span><span class="brand-name">ÚLTIMA<br>LÍNEA</span></a>
+      <div class="mission"><span class="eyebrow">ZONA DE OPERACIONES</span><strong>SECTOR 07 <i> / </i> OPERACIÓN RESISTENCIA</strong></div>
+      <div class="top-right"><span class="live-dot"></span><span>SEÑAL ESTABLE</span><button class="icon-btn" id="soundBtn" aria-label="Activar o silenciar sonido">◖))</button></div>
+    </header>
+
+    <section class="game-layout">
+      <aside class="rail left-rail">
+        <div class="panel status-panel">
+          <div class="panel-heading"><span>ESTADO DEL AGENTE</span><span class="small-cross">✚</span></div>
+          <div class="agent-line"><div class="agent-avatar">A<span>7</span></div><div><div class="agent-name">NOMAD</div><div class="agent-role">UNIDAD DE RESPUESTA</div></div></div>
+          <div class="stat-label"><span>INTEGRIDAD</span><span id="healthText">100 / 100</span></div>
+          <div class="bar health-bar"><span id="healthFill"></span></div>
+          <div class="stat-label armor-label"><span>BLINDAJE</span><span id="armorText">50 / 50</span></div>
+          <div class="bar armor-bar"><span id="armorFill"></span></div>
+          <div class="divider"></div>
+          <div class="mini-stats"><div><span>BAJAS</span><b id="killsText">00</b></div><div><span>RACHA</span><b id="streakText">x1</b></div></div>
+        </div>
+        <div class="panel weapon-panel">
+          <div class="panel-heading"><span>ARMAMENTO</span><span class="mono dim">Q</span></div>
+          <div id="weaponList" class="weapon-list"></div>
+          <div class="weapon-tip"><span class="keycap">R</span> RECARGAR <span id="reloadStatus"></span></div>
+        </div>
+        <div class="panel objective-panel"><div class="panel-heading"><span>OBJETIVO ACTUAL</span><span class="objective-icon">◎</span></div><div id="objectiveTitle" class="objective-title">LIMPIA LA ZONA</div><p id="objectiveCopy">Elimina a los hostiles y sobrevive a la oleada.</p><div class="objective-progress"><span id="objectiveFill"></span></div><div class="objective-count" id="objectiveCount">0 / 8 HOSTILES</div></div>
+      </aside>
+
+      <section class="arena-wrap">
+        <div class="arena-top"><div class="wave-block"><span class="eyebrow">OLEADA</span><strong id="waveText">01</strong><span class="wave-of">/ 05</span></div><div class="wave-center"><span class="wave-tag"><i></i> <span id="waveState">EN ESPERA</span></span><span id="waveHint">PULSA DESPLEGAR PARA COMENZAR</span></div><div class="timer"><span class="eyebrow">TIEMPO EN ZONA</span><strong id="timerText">00:00</strong></div></div>
+        <div class="canvas-frame" id="canvasFrame">
+          <canvas id="gameCanvas" aria-label="Arena de combate. Usa WASD y el ratón, o controles táctiles."></canvas>
+          <div class="arena-vignette"></div><div class="corner corner-tl"></div><div class="corner corner-tr"></div><div class="corner corner-bl"></div><div class="corner corner-br"></div>
+          <div class="arena-badge"><span class="live-dot"></span> CAM-07 <span class="badge-divider">|</span> EN VIVO</div>
+          <div class="minimap"><span class="map-title">MAPA TÁCTICO</span><div class="map-grid"><i class="map-player"></i><i class="map-enemy e1"></i><i class="map-enemy e2"></i><i class="map-enemy e3"></i><i class="map-sweep"></i></div></div>
+          <div class="overlay" id="overlay"><div class="overlay-card" id="overlayCard"></div></div>
+          <div class="mobile-controls" id="mobileControls"><div class="joystick" id="joystick"><i></i></div><button class="touch-fire" id="touchFire"><span>FUEGO</span><b>●</b></button><button class="touch-reload" id="touchReload">↻</button></div>
+        </div>
+        <div class="arena-bottom"><div class="control-hint"><span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span><span>MOVER</span><span class="hint-sep"></span><span class="mouse-icon">⌖</span><span>APUNTAR + DISPARAR</span></div><div class="bottom-actions"><span class="keycap">SHIFT</span><span>ESQUIVAR</span><span class="hint-sep"></span><span class="keycap">ESC</span><span>PAUSA</span></div></div>
+      </section>
+
+      <aside class="rail right-rail">
+        <div class="panel intel-panel"><div class="panel-heading"><span>INTELIGENCIA</span><span class="intel-signal">▮▮▮</span></div><div class="intel-art"><div class="scan-ring ring-a"></div><div class="scan-ring ring-b"></div><div class="scan-cross">+</div><div class="intel-core">07</div><span class="scan-label label-a">SECTOR 07</span><span class="scan-label label-b">RADAR ACTIVO</span><span class="scan-blip"></span></div><div class="intel-readout"><span>HOSTILES DETECTADOS</span><b id="hostileCount">00</b></div><div class="intel-readout"><span>EXTRACCIÓN</span><b class="extract-state">NO DISPONIBLE</b></div></div>
+        <div class="panel supply-panel"><div class="panel-heading"><span>SUMINISTROS</span><span class="supply-count">× <b id="supplyCount">0</b></span></div><div class="supply-item"><span class="supply-symbol med">+</span><div><b>KIT MÉDICO</b><small>Recupera integridad</small></div><span class="supply-live" id="medSupply">—</span></div><div class="supply-item"><span class="supply-symbol ammo">▤</span><div><b>MUNICIÓN</b><small>Recogida en zona</small></div><span class="supply-live">∞</span></div><div class="supply-note">Los suministros aparecen al neutralizar hostiles.</div></div>
+        <div class="panel comms-panel"><div class="panel-heading"><span>COMUNICACIONES</span><span class="comms-dot"></span></div><div class="comms-message"><span class="comms-time">HQ <i>· AHORA</i></span><p id="commsText">Agente Nomad, tu objetivo es despejar el sector. Mantente en movimiento.</p></div></div>
+      </aside>
+    </section>
+    <footer class="footer"><span>ÚLTIMA LÍNEA <i>©</i> SIMULACIÓN DE ENTRENAMIENTO</span><span><span class="footer-dot"></span> ENTORNO SEGURO <b>·</b> TODO BAJO CONTROL</span><span>BUILD 2.4.07</span></footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
